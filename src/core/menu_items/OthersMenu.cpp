@@ -12,6 +12,21 @@
 #include "modules/others/u2f.h"
 // Removed: #include "modules/others/timer.h"
 
+// --- triple-boot helper: switch to another app partition and reboot ---
+#include <esp_ota_ops.h>
+#include <esp_partition.h>
+static void bootInto(const char *label) {
+    const esp_partition_t *p =
+        esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_ANY, label);
+    if (p && esp_ota_set_boot_partition(p) == ESP_OK) {
+        esp_restart();
+    } else {
+        displayError(String("No '") + label + "' partition. Flash the triboot image.", true);
+    }
+}
+static void bootMarauder() { bootInto("marauder"); }
+static void bootDiag() { bootInto("diag"); }
+
 void OthersMenu::optionsMenu() {
     options = {
         {"QRCodes",      qrcode_menu                  },
@@ -31,6 +46,10 @@ void OthersMenu::optionsMenu() {
 #ifndef LITE_VERSION
         {"iButton",      setup_ibutton                },
 #endif
+
+        // Triple-boot: other firmwares living in their own flash partitions
+        {"Marauder",     bootMarauder                 },
+        {"Diagnostics",  bootDiag                     },
 
         // Timer removed - moved to another "Clock"
     };
